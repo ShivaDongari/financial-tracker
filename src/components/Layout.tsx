@@ -1,6 +1,6 @@
 import { ReactNode } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Wallet, ArrowLeftRight, CalendarClock, ScanLine, Settings, RefreshCw, TrendingUp, PiggyBank, Scale, BarChart3, FileUp, Search, Target, LucideIcon } from 'lucide-react'
+import { LayoutDashboard, Wallet, ArrowLeftRight, CalendarClock, ScanLine, Settings, RefreshCw, TrendingUp, PiggyBank, Scale, BarChart3, FileUp, Search, Target, LucideIcon, ChevronRight } from 'lucide-react'
 import { useStore } from '../store'
 import MonthSelector from './MonthSelector'
 import QuickAdd from './QuickAdd'
@@ -37,76 +37,98 @@ export default function Layout({ children }: { children: ReactNode }) {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
   }
 
+  const initials = settings.name ? settings.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) : 'FT'
+
   return (
-    <div className="flex h-screen w-full bg-page">
-      {/* Desktop sidebar */}
-      <aside className="hidden lg:flex flex-col w-56 border-r border-theme bg-nav shrink-0">
-        <div className="px-4 py-4 border-b border-theme">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: 'var(--accent)' }}>
-              <TrendingUp size={14} className="text-white" />
+    <div className="flex h-screen w-full" style={{ background: 'var(--bg-primary)' }}>
+      {/* Desktop sidebar — dark */}
+      <aside className="hidden lg:flex flex-col w-60 shrink-0 sidebar-scroll overflow-y-auto"
+        style={{ background: 'var(--bg-nav)', boxShadow: 'var(--shadow-nav)' }}>
+
+        {/* Logo */}
+        <div className="px-5 py-5 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center grad-blue shrink-0">
+              <TrendingUp size={18} className="text-white" />
             </div>
-            <span className="text-sm font-semibold t-primary">FinTracker</span>
+            <div>
+              <p className="text-sm font-bold text-white leading-none">FinTracker</p>
+              <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-nav)' }}>Personal Finance</p>
+            </div>
           </div>
         </div>
 
-        {/* Search trigger */}
-        <button onClick={openCommandPalette} className="mx-2 mt-2 flex items-center gap-2 px-3 py-2 rounded-lg text-xs t-muted hover:bg-[var(--bg-hover)] transition-colors border border-theme">
-          <Search size={13} />
-          <span className="flex-1 text-left">Search...</span>
-          <kbd className="text-[9px] px-1 py-0.5 rounded border border-theme">⌘K</kbd>
-        </button>
+        {/* Search */}
+        <div className="px-3 mb-4 shrink-0">
+          <button onClick={openCommandPalette}
+            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs transition-colors"
+            style={{ background: 'var(--bg-nav-hover)', color: 'var(--text-nav)', border: '1px solid var(--border-nav)' }}>
+            <Search size={13} />
+            <span className="flex-1 text-left">Search...</span>
+            <kbd className="text-[9px] px-1.5 py-0.5 rounded-lg" style={{ background: 'var(--bg-nav-active)', color: 'var(--text-muted)', border: '1px solid var(--border-nav)' }}>⌘K</kbd>
+          </button>
+        </div>
 
-        <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
-          <SidebarGroup label="Overview" items={navItems.filter(n => n.group === 'main')} active={activePath} onNav={navigate} />
-          <SidebarGroup label="Tools" items={navItems.filter(n => n.group === 'tools')} active={activePath} onNav={navigate} />
-          <SidebarGroup label="System" items={navItems.filter(n => n.group === 'system')} active={activePath} onNav={navigate} />
+        {/* Nav */}
+        <nav className="flex-1 px-3 space-y-0.5">
+          <NavGroup label="Main Menu" items={navItems.filter(n => n.group === 'main')} active={activePath} onNav={navigate} />
+          <NavGroup label="Tools" items={navItems.filter(n => n.group === 'tools')} active={activePath} onNav={navigate} />
+          <NavGroup label="System" items={navItems.filter(n => n.group === 'system')} active={activePath} onNav={navigate} />
         </nav>
 
-        {settings.name && (
-          <div className="px-4 py-3 border-t border-theme">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-full flex items-center justify-center text-white text-[11px] font-bold" style={{ background: 'var(--accent)' }}>
-                {settings.name.charAt(0).toUpperCase()}
-              </div>
-              <div>
-                <p className="text-xs font-medium t-primary truncate">{settings.name}</p>
-                <p className="text-[10px] t-muted">Personal</p>
-              </div>
+        {/* User profile */}
+        <div className="px-3 py-4 shrink-0" style={{ borderTop: '1px solid var(--border-nav)' }}>
+          <div className="flex items-center gap-3 px-2 py-2 rounded-xl" style={{ background: 'var(--bg-nav-hover)' }}>
+            <div className="w-8 h-8 rounded-xl flex items-center justify-center text-white text-xs font-bold shrink-0 grad-blue">
+              {initials}
             </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-semibold text-white truncate">{settings.name || 'My Account'}</p>
+              <p className="text-[10px] truncate" style={{ color: 'var(--text-nav)' }}>Personal</p>
+            </div>
+            <ChevronRight size={13} style={{ color: 'var(--text-nav)' }} />
           </div>
-        )}
+        </div>
       </aside>
 
       {/* Main area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="hidden lg:flex items-center justify-between px-6 py-2.5 border-b border-theme bg-nav shrink-0">
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Top header */}
+        <header className="hidden lg:flex items-center justify-between px-6 py-3 shrink-0"
+          style={{ background: 'var(--bg-card)', borderBottom: '1px solid var(--border-card)' }}>
           <MonthSelector />
-          <div className="flex items-center gap-2">
-            <button onClick={openCommandPalette} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs t-muted hover:bg-[var(--bg-hover)] border border-theme transition-colors">
-              <Search size={12} /> Search <kbd className="text-[9px] px-1 rounded border border-theme ml-1">⌘K</kbd>
+          <div className="flex items-center gap-2.5">
+            <button onClick={openCommandPalette}
+              className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs transition-colors"
+              style={{ background: 'var(--bg-hover)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }}>
+              <Search size={13} />
+              <span>Quick search</span>
+              <kbd className="text-[9px] px-1.5 py-0.5 rounded-lg ml-1" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-muted)' }}>Ctrl+K</kbd>
             </button>
-            <button onClick={() => navigate('/scan')} className="btn-primary text-xs !py-1.5 !px-3">
-              <ScanLine size={13} className="inline mr-1" />Scan
+            <button onClick={() => navigate('/scan')} className="btn-primary text-xs !py-2 !px-4 flex items-center gap-1.5">
+              <ScanLine size={13} />Scan Receipt
             </button>
           </div>
         </header>
 
         <main className="flex-1 overflow-y-auto">
-          <div className="max-w-6xl mx-auto">{children}</div>
+          <div className="max-w-7xl mx-auto">{children}</div>
         </main>
       </div>
 
       {/* Mobile bottom nav */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 border-t border-theme bg-nav pb-safe z-40">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 pb-safe z-40"
+        style={{ background: 'var(--bg-nav)', borderTop: '1px solid var(--border-nav)' }}>
         <div className="flex">
           {mobileItems.map(path => {
             const item = navItems.find(n => n.path === path)!
             const Icon = item.Icon
+            const isActive = activePath === path
             return (
               <button key={path} onClick={() => navigate(path)}
-                className={`flex-1 flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium transition-colors ${activePath === path ? 't-accent' : 't-muted'}`}>
-                <Icon size={18} />
+                className="flex-1 flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition-colors"
+                style={{ color: isActive ? 'var(--accent)' : 'var(--text-nav)' }}>
+                <Icon size={19} />
                 {item.label.split(' ')[0]}
               </button>
             )
@@ -121,18 +143,16 @@ export default function Layout({ children }: { children: ReactNode }) {
   )
 }
 
-function SidebarGroup({ label, items, active, onNav }: { label: string; items: NavItem[]; active: string; onNav: (path: string) => void }) {
+function NavGroup({ label, items, active, onNav }: { label: string; items: NavItem[]; active: string; onNav: (path: string) => void }) {
   return (
-    <div className="pt-3 first:pt-1">
-      <p className="text-[10px] font-semibold t-muted uppercase tracking-wider px-3 mb-1">{label}</p>
+    <div className="pt-4 first:pt-0">
+      <p className="text-[9px] font-bold uppercase tracking-widest px-3 mb-1.5" style={{ color: 'var(--text-muted)' }}>{label}</p>
       {items.map(({ path, label, Icon }) => (
         <button key={path} onClick={() => onNav(path)}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors ${
-            active === path ? 'text-white' : 't-secondary hover:bg-[var(--bg-hover)]'
-          }`}
-          style={active === path ? { background: 'var(--accent)' } : undefined}>
+          className={`nav-item ${active === path ? 'active' : ''}`}>
           <Icon size={16} />
-          {label}
+          <span className="flex-1 text-left">{label}</span>
+          {active === path && <div className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--accent)' }} />}
         </button>
       ))}
     </div>
