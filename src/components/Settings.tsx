@@ -60,17 +60,14 @@ export default function Settings() {
       const accounts = await db.accounts.toArray()
       const transactions = await db.transactions.toArray()
       for (const acc of accounts) {
-        const txs = transactions.filter(t => t.accountId === acc.id)
-        let balance = 0
+        const txs = transactions.filter(t => t.accountId === acc.id && t.type !== 'transfer')
+        // Start from 0 and sum: income adds, expense subtracts, refund adds back
+        // For credit cards: expense = charges (increases what you owe), income/refund = payments (decreases what you owe)
+        let balance = acc.openingBalance ?? 0
         for (const tx of txs) {
-          if (acc.type === 'credit_card') {
-            if (tx.type === 'expense') balance += tx.amount
-            else if (tx.type === 'income' || tx.type === 'refund') balance -= tx.amount
-          } else {
-            if (tx.type === 'income') balance += tx.amount
-            else if (tx.type === 'expense') balance -= tx.amount
-            else if (tx.type === 'refund') balance += tx.amount
-          }
+          if (tx.type === 'expense') balance -= tx.amount
+          else if (tx.type === 'income') balance += tx.amount
+          else if (tx.type === 'refund') balance += tx.amount
         }
         await api.updateAccount(acc.id, { balance })
       }
