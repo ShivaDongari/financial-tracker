@@ -1,10 +1,9 @@
 import { useState, useRef } from 'react'
 import { useStore } from '../store'
-import { Save, User, Download, Upload, CheckCircle, AlertCircle, ScanLine, Moon, Sun, RefreshCw, Cloud } from 'lucide-react'
+import { Save, User, Download, Upload, CheckCircle, AlertCircle, ScanLine, Moon, Sun, Cloud } from 'lucide-react'
 import { api } from '../utils/api'
 import { FormField } from './Accounts'
 import { pushToFirestore } from '../utils/firestore'
-import { db } from '../db'
 
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD', 'JPY', 'SGD', 'AED']
 
@@ -51,33 +50,7 @@ export default function Settings() {
     reader.readAsText(file)
   }
 
-  const [recalcStatus, setRecalcStatus] = useState<'idle' | 'running' | 'done'>('idle')
   const [syncStatus, setSyncStatus] = useState<'idle' | 'running' | 'done'>('idle')
-
-  async function recalculateBalances() {
-    setRecalcStatus('running')
-    try {
-      const accounts = await db.accounts.toArray()
-      const transactions = await db.transactions.toArray()
-      for (const acc of accounts) {
-        const txs = transactions.filter(t => t.accountId === acc.id && t.type !== 'transfer')
-        // Start from 0 and sum: income adds, expense subtracts, refund adds back
-        // For credit cards: expense = charges (increases what you owe), income/refund = payments (decreases what you owe)
-        let balance = acc.openingBalance ?? 0
-        for (const tx of txs) {
-          if (tx.type === 'expense') balance -= tx.amount
-          else if (tx.type === 'income') balance += tx.amount
-          else if (tx.type === 'refund') balance += tx.amount
-        }
-        await api.updateAccount(acc.id, { balance })
-      }
-      await refresh()
-      setRecalcStatus('done')
-      setTimeout(() => setRecalcStatus('idle'), 3000)
-    } catch (e) {
-      setRecalcStatus('idle')
-    }
-  }
 
   async function syncToCloud() {
     setSyncStatus('running')
@@ -156,22 +129,15 @@ export default function Settings() {
       {/* Data Tools */}
       <div className="card space-y-3">
         <div className="flex items-center gap-2">
-          <RefreshCw size={15} className="t-accent" />
-          <p className="text-sm font-medium t-primary">Data Tools</p>
+          <Cloud size={15} className="t-accent" />
+          <p className="text-sm font-medium t-primary">Cloud Sync</p>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <button onClick={recalculateBalances} disabled={recalcStatus === 'running'}
-            className="btn-secondary flex items-center justify-center gap-1.5 disabled:opacity-50">
-            <RefreshCw size={14} className={recalcStatus === 'running' ? 'animate-spin' : ''} />
-            {recalcStatus === 'done' ? 'Done!' : recalcStatus === 'running' ? 'Calculating...' : 'Recalculate Balances'}
-          </button>
-          <button onClick={syncToCloud} disabled={syncStatus === 'running'}
-            className="btn-secondary flex items-center justify-center gap-1.5 disabled:opacity-50">
-            <Cloud size={14} className={syncStatus === 'running' ? 'animate-pulse' : ''} />
-            {syncStatus === 'done' ? 'Synced!' : syncStatus === 'running' ? 'Syncing...' : 'Force Sync to Cloud'}
-          </button>
-        </div>
-        <p className="text-[11px] t-muted">Recalculate rebuilds account balances from all transactions. Force Sync pushes all local data to Firestore.</p>
+        <button onClick={syncToCloud} disabled={syncStatus === 'running'}
+          className="btn-secondary w-full flex items-center justify-center gap-1.5 disabled:opacity-50">
+          <Cloud size={14} className={syncStatus === 'running' ? 'animate-pulse' : ''} />
+          {syncStatus === 'done' ? 'Synced!' : syncStatus === 'running' ? 'Syncing...' : 'Force Sync to Cloud'}
+        </button>
+        <p className="text-[11px] t-muted">Force Sync pushes all local data to Firestore so it's available on all your devices.</p>
       </div>
 
       <button onClick={save} className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-colors text-white ${saved ? '' : ''}`}
