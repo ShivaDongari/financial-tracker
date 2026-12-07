@@ -5,6 +5,7 @@ import Layout from './components/Layout'
 import Dashboard from './components/Dashboard'
 import AuthPage from './components/AuthPage'
 import { useAuth } from './contexts/AuthContext'
+import { pullFromFirestore } from './utils/firestore'
 
 // Lazy-load heavy pages
 const Accounts = lazy(() => import('./components/Accounts'))
@@ -34,7 +35,11 @@ export default function App() {
   const refresh = useStore(s => s.refresh)
   const { user, loading } = useAuth()
 
-  useEffect(() => { if (user) refresh() }, [refresh, user])
+  useEffect(() => {
+    if (user) {
+      pullFromFirestore().then(() => refresh()).catch(() => refresh())
+    }
+  }, [refresh, user])
 
   if (loading) {
     return (
