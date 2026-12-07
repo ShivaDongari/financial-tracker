@@ -1,20 +1,44 @@
-import { useState, useRef } from 'react'
-import { Upload, Check, AlertCircle, ArrowLeft, FileSpreadsheet } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useRef, useEffect } from 'react'
+import { Upload, Check, AlertCircle, ArrowLeft, FileSpreadsheet, Landmark } from 'lucide-react'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useStore } from '../store'
 import { parseCsv, detectColumns, mapRows, parseOfx, CsvRow, CsvMapping } from '../utils/csvImport'
 import { formatCurrency } from '../utils/helpers'
 import { api } from '../utils/api'
 import { FormField } from './Accounts'
 
-type Step = 'upload' | 'map' | 'review' | 'done'
+type Step = 'upload' | 'map' | 'review' | 'done' | 'bank_sync'
 
 export default function Import() {
   const navigate = useNavigate()
+  const location = useLocation()
   const accounts = useStore(s => s.accounts)
   const settings = useStore(s => s.settings)
   const refreshTransactions = useStore(s => s.refreshTransactions)
   const [step, setStep] = useState<Step>('upload')
+  const [bankSyncTxs, setBankSyncTxs] = useState<any[]>([])
+  const [bankSyncAccountId, setBankSyncAccountId] = useState('')
+  const [bankSyncSelected, setBankSyncSelected] = useState<Set<number>>(new Set())
+  const [bankSyncDone, setBankSyncDone] = useState(0)
+
+  // Handle bank_sync param from extension
+  useEffect(() => {
+    const hash = window.location.hash
+    const match = hash.match(/bank_sync=([^&]+)/)
+    if (match) {
+      try {
+        const txs = JSON.parse(decodeURIComponent(match[1]))
+        if (Array.isArray(txs) && txs.length > 0) {
+          setBankSyncTxs(txs)
+          setBankSyncSelected(new Set(txs.map((_: any, i: number) => i)))
+          setBankSyncAccountId(accounts[0]?.id || '')
+          setStep('bank_sync')
+          // Clean URL
+          window.history.replaceState(null, '', window.location.pathname)
+        }
+      } catch {}
+    }
+  }, [accounts])
   const [rawData, setRawData] = useState<string[][]>([])
   const [mapping, setMapping] = useState<CsvMapping>({ date: 0, description: 1, amount: 2 })
   const [rows, setRows] = useState<CsvRow[]>([])
@@ -88,6 +112,81 @@ export default function Import() {
         <div className="flex gap-3">
           <button onClick={() => { setStep('upload'); setRows([]) }} className="btn-secondary px-6">Import More</button>
           <button onClick={() => navigate('/transactions')} className="btn-primary px-6">View Transactions</button>
+        </div>
+      </div>
+    )
+  }
+
+  // Bank sync step — triggered by Chrome extension
+  if (step === 'bank_sync') {
+    async function importBankSync() {
+      if (!bankSyncAccountId) return
+      let count = 0
+      for (const i of bankSyncSelected) {
+        const tx = bankSyncTxs[i]
+        await api.createTransaction({
+          type: tx.type, amount: tx.amount, category: tx.category,
+          description: tx.description, accountId: bankSyncAccountId,
+          date: tx.date, merchant: tx.description,
+        })
+        count++
+      }
+      await refreshTransactions()
+      setBankSyncDone(count)
+      setStep('done')
+      setImported(count)
+    }
+
+    return (
+      <div className="p-4 lg:p-6 space-y-4 pb-24 lg:pb-6">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: 'var(--accent-light)' }}>
+            <Landmark size={18} style={{ color: 'var(--accent)' }} />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold t-primary">Bank Sync</h1>
+            <p className="text-xs t-muted">{bankSyncTxs[0]?.bank} · {bankSyncTxs.length} transactions detected</p>
+          </div>
+        </div>
+
+        <FormField label="Import to Account">
+          <select className="input" value={bankSyncAccountId} onChange={e => setBankSyncAccountId(e.target.value)}>
+            <option value="">Select account</option>
+            {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+        </FormField>
+
+        <div className="card !p-0 overflow-hidden">
+          <div className="px-4 py-3 border-b border-theme flex items-center justify-between">
+            <p className="text-xs font-semibold t-secondary uppercase tracking-wider">{bankSyncSelected.size} of {bankSyncTxs.length} selected</p>
+            <button className="text-xs t-accent font-medium" onClick={() => setBankSyncSelected(new Set(bankSyncTxs.map((_: any, i: number) => i)))}>Select all</button>
+          </div>
+          <div className="max-h-[50vh] overflow-y-auto">
+            {bankSyncTxs.map((tx: any, i: number) => (
+              <div key={i} onClick={() => setBankSyncSelected(prev => { const s = new Set(prev); s.has(i) ? s.delete(i) : s.add(i); return s })}
+                className="flex items-center gap-3 px-4 py-2.5 border-b border-theme last:border-0 cursor-pointer hover:bg-[var(--bg-hover)]"
+                style={{ background: bankSyncSelected.has(i) ? 'var(--accent-light)' : undefined }}>
+                <div className={`w-4 h-4 rounded flex items-center justify-center border ${bankSyncSelected.has(i) ? 'border-transparent' : 'border-theme'}`}
+                  style={bankSyncSelected.has(i) ? { background: 'var(--accent)' } : undefined}>
+                  {bankSyncSelected.has(i) && <Check size={10} className="text-white" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium t-primary truncate">{tx.description}</p>
+                  <p className="text-[11px] t-muted">{tx.date} · {tx.category}</p>
+                </div>
+                <p className={`text-sm font-semibold shrink-0 ${tx.type === 'income' ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}>
+                  {tx.type === 'income' ? '+' : '-'}${tx.amount.toFixed(2)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex gap-3">
+          <button onClick={() => navigate('/')} className="flex-1 btn-secondary">Cancel</button>
+          <button onClick={importBankSync} disabled={!bankSyncAccountId || bankSyncSelected.size === 0} className="flex-1 btn-primary disabled:opacity-50">
+            Import {bankSyncSelected.size} Transactions
+          </button>
         </div>
       </div>
     )
