@@ -84,8 +84,9 @@ export default function Accounts() {
                   const Icon = TYPE_ICONS[a.type]
                   const isDebt = a.type === 'credit_card' || a.type === 'loan'
                   const limit = a.creditLimit || 0
-                  const usage = limit > 0 ? (a.balance / limit * 100) : 0
-                  const available = Math.max(0, limit - a.balance)
+                  const owed = Math.abs(a.balance)
+                  const usage = limit > 0 ? (owed / limit * 100) : 0
+                  const available = Math.max(0, limit - owed)
 
                   return (
                     <tr key={a.id} className="hover:bg-[var(--bg-hover)] transition-colors">
