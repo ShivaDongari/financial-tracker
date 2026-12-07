@@ -24,6 +24,7 @@ export default function Transactions() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [filter, setFilter] = useState<TransactionType | 'all'>('all')
   const [catFilter, setCatFilter] = useState<string>('all')
+  const [accFilter, setAccFilter] = useState<string>('all')
   const [search, setSearch] = useState('')
   const [expandedTx, setExpandedTx] = useState<string | null>(null)
   const [sortBy, setSortBy] = useState<'date' | 'amount'>('date')
@@ -35,6 +36,7 @@ export default function Transactions() {
     let list = transactions
     if (filter !== 'all') list = list.filter(t => t.type === filter)
     if (catFilter !== 'all') list = list.filter(t => t.category === catFilter)
+    if (accFilter !== 'all') list = list.filter(t => t.accountId === accFilter)
     if (search) list = list.filter(t => (t.description + t.merchant + t.category).toLowerCase().includes(search.toLowerCase()))
     list = [...list].sort((a, b) => {
       const cmp = sortBy === 'date' ? a.date.localeCompare(b.date) : a.amount - b.amount
@@ -106,6 +108,10 @@ export default function Transactions() {
               style={filter === f ? { background: 'var(--accent)' } : undefined}>{f}</button>
           ))}
         </div>
+        <select className="input !w-auto !py-1.5 text-xs" value={accFilter} onChange={e => setAccFilter(e.target.value)}>
+          <option value="all">All Accounts</option>
+          {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
         <select className="input !w-auto !py-1.5 text-xs" value={catFilter} onChange={e => setCatFilter(e.target.value as any)}>
           <option value="all">All Categories</option>
           {CATEGORIES.map(c => <option key={c}>{c}</option>)}
