@@ -113,8 +113,8 @@ export default function Scanner() {
   if (step === 'scanning') {
     return (
       <div className="p-8 flex flex-col items-center justify-center min-h-[60vh] text-center">
-        <div className="w-16 h-16 rounded-2xl bg-violet-50 dark:bg-violet-900/30 flex items-center justify-center mb-4">
-          <Loader2 size={32} className="text-violet-600 animate-spin" />
+        <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4" style={{ background: 'var(--accent-light)' }}>
+          <Loader2 size={32} className="animate-spin" style={{ color: 'var(--accent)' }} />
         </div>
         <h2 className="text-lg font-bold t-primary mb-1">Analyzing Receipt...</h2>
         <p className="text-sm t-muted">AI is extracting items, prices & categories</p>
@@ -126,16 +126,16 @@ export default function Scanner() {
     return (
       <div className="p-4 lg:p-6 space-y-4 pb-24 lg:pb-6">
         <div className="flex items-center gap-2 pt-2 lg:pt-0">
-          <Edit3 size={20} className="text-violet-600" />
+          <Edit3 size={20} style={{ color: 'var(--accent)' }} />
           <h1 className="text-xl font-extrabold t-primary">Review & Confirm</h1>
         </div>
 
         {/* AI extraction summary */}
         {ocrResult && (
-          <div className="card" style={{ background: 'rgba(139,92,246,.06)', borderColor: 'rgba(139,92,246,.15)' }}>
+          <div className="card" style={{ background: 'var(--accent-light)', borderColor: 'var(--accent)' }}>
             <div className="flex items-center gap-2 mb-2">
-              <Sparkles size={14} className="text-violet-500" />
-              <span className="text-xs font-semibold text-violet-600">AI Extraction Summary</span>
+              <Sparkles size={14} style={{ color: 'var(--accent)' }} />
+              <span className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>AI Extraction Summary</span>
               {ocrResult.confidence > 0 && <span className="text-[10px] t-muted">({ocrResult.confidence.toFixed(0)}% confidence)</span>}
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -153,7 +153,7 @@ export default function Scanner() {
           <div className="space-y-3">
             <div className="flex gap-2">
               {(['expense', 'income', 'transfer'] as TransactionType[]).map(t => (
-                <button key={t} onClick={() => setForm(f => ({ ...f, type: t }))} className={`flex-1 py-2.5 rounded-xl text-xs font-semibold capitalize border transition-colors ${form.type === t ? 'bg-violet-600 text-white border-violet-600' : 'border-theme t-secondary'}`}>{t}</button>
+                <button key={t} onClick={() => setForm(f => ({ ...f, type: t }))} className={`flex-1 py-2.5 rounded-xl text-xs font-semibold capitalize border transition-colors ${form.type === t ? 'text-white border-transparent' : 'border-theme t-secondary'}`} style={form.type === t ? { background: 'var(--accent)' } : undefined}>{t}</button>
               ))}
             </div>
             <FormField label="Total Amount">
@@ -188,7 +188,7 @@ export default function Scanner() {
           <div className="card space-y-3" style={{ background: 'var(--bg-hover)' }}>
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold t-primary">Line Items ({lineItems.length})</h3>
-              <button onClick={addLineItem} className="flex items-center gap-1 text-xs text-violet-600 font-semibold">
+              <button onClick={addLineItem} className="flex items-center gap-1 text-xs font-semibold" style={{ color: 'var(--accent)' }}>
                 <Plus size={14} /> Add
               </button>
             </div>
@@ -250,7 +250,7 @@ export default function Scanner() {
       )}
 
       <div className="grid grid-cols-2 gap-4 max-w-md">
-        <button onClick={() => cameraRef.current?.click()} className="flex flex-col items-center gap-3 bg-gradient-to-br from-violet-600 to-indigo-600 text-white rounded-2xl p-6 shadow-sm">
+        <button onClick={() => cameraRef.current?.click()} className="flex flex-col items-center gap-3 text-white rounded-2xl p-6 shadow-sm grad-dark">
           <Camera size={32} />
           <span className="text-sm font-semibold">Take Photo</span>
         </button>
@@ -263,16 +263,16 @@ export default function Scanner() {
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={e => e.target.files?.[0] && handleFile(e.target.files[0])} />
       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={e => e.target.files?.[0] && handleFile(e.target.files[0])} />
 
-      <div className="card max-w-lg" style={{ background: 'rgba(139,92,246,.06)', borderColor: 'rgba(139,92,246,.15)' }}>
-        <p className="text-xs font-semibold text-violet-600 mb-2 flex items-center gap-1.5"><Sparkles size={14} /> AI-Powered Extraction</p>
-        <ul className="text-xs text-violet-500 space-y-1.5">
+      <div className="card max-w-lg" style={{ background: 'var(--accent-light)', borderColor: 'var(--border)' }}>
+        <p className="text-xs font-semibold mb-2 flex items-center gap-1.5" style={{ color: 'var(--accent)' }}><Sparkles size={14} /> AI-Powered Extraction</p>
+        <ul className="text-xs space-y-1.5" style={{ color: 'var(--accent)' }}>
           <li>· Identifies merchant/store name & purchase date</li>
           <li>· Extracts line items with quantities, unit prices & totals</li>
           <li>· Captures tax, discounts, subtotals & grand total</li>
           <li>· Auto-suggests expense categories per item</li>
           <li>· Review & modify everything before saving</li>
         </ul>
-        <p className="text-[10px] text-violet-400 mt-2">Powered by Tesseract.js — 100% offline, no data leaves your device.</p>
+        <p className="text-[10px] mt-2 t-muted">Powered by Tesseract.js — 100% offline, no data leaves your device.</p>
       </div>
     </div>
   )
