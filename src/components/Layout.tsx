@@ -1,10 +1,11 @@
 import { ReactNode } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Wallet, ArrowLeftRight, CalendarClock, ScanLine, Settings, RefreshCw, TrendingUp, PiggyBank, Scale, BarChart3, FileUp, Search, Target, LucideIcon, ChevronRight } from 'lucide-react'
+import { LayoutDashboard, Wallet, ArrowLeftRight, CalendarClock, ScanLine, Settings, RefreshCw, TrendingUp, PiggyBank, Scale, BarChart3, FileUp, Search, Target, LucideIcon, ChevronRight, LogOut } from 'lucide-react'
 import { useStore } from '../store'
 import MonthSelector from './MonthSelector'
 import QuickAdd from './QuickAdd'
 import CommandPalette from './CommandPalette'
+import { useAuth } from '../contexts/AuthContext'
 
 interface NavItem { path: string; label: string; Icon: LucideIcon; group: string }
 
@@ -29,6 +30,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const settings = useStore(s => s.settings)
+  const { user, signOut } = useAuth()
 
   const drillPaths = ['/assets', '/income-history', '/loans', '/reconciliation', '/import']
   const activePath = drillPaths.includes(pathname) ? '/' : pathname
@@ -37,7 +39,9 @@ export default function Layout({ children }: { children: ReactNode }) {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
   }
 
-  const initials = settings.name ? settings.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) : 'FT'
+  const displayName = user?.displayName || settings.name || 'My Account'
+  const displayEmail = user?.email || ''
+  const initials = displayName.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2) || 'FT'
 
   return (
     <div className="flex h-screen w-full" style={{ background: 'var(--bg-primary)' }}>
@@ -79,14 +83,20 @@ export default function Layout({ children }: { children: ReactNode }) {
         {/* User profile */}
         <div className="px-3 py-4 shrink-0" style={{ borderTop: '1px solid var(--border-nav)' }}>
           <div className="flex items-center gap-3 px-2 py-2 rounded-xl" style={{ background: 'var(--bg-nav-hover)' }}>
-            <div className="w-8 h-8 rounded-xl flex items-center justify-center text-white text-xs font-bold shrink-0 grad-blue">
-              {initials}
-            </div>
+            {user?.photoURL ? (
+              <img src={user.photoURL} alt={displayName} className="w-8 h-8 rounded-xl shrink-0 object-cover" />
+            ) : (
+              <div className="w-8 h-8 rounded-xl flex items-center justify-center text-white text-xs font-bold shrink-0 grad-dark">
+                {initials}
+              </div>
+            )}
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-white truncate">{settings.name || 'My Account'}</p>
-              <p className="text-[10px] truncate" style={{ color: 'var(--text-nav)' }}>Personal</p>
+              <p className="text-xs font-semibold text-white truncate">{displayName}</p>
+              <p className="text-[10px] truncate" style={{ color: 'var(--text-nav)' }}>{displayEmail}</p>
             </div>
-            <ChevronRight size={13} style={{ color: 'var(--text-nav)' }} />
+            <button onClick={signOut} title="Sign out" className="p-1 rounded-lg hover:bg-white/10 transition-colors">
+              <LogOut size={13} style={{ color: 'var(--text-nav)' }} />
+            </button>
           </div>
         </div>
       </aside>

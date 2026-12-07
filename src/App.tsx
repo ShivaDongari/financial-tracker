@@ -3,6 +3,8 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { useStore } from './store'
 import Layout from './components/Layout'
 import Dashboard from './components/Dashboard'
+import AuthPage from './components/AuthPage'
+import { useAuth } from './contexts/AuthContext'
 
 // Lazy-load heavy pages
 const Accounts = lazy(() => import('./components/Accounts'))
@@ -30,7 +32,19 @@ function PageLoader() {
 
 export default function App() {
   const refresh = useStore(s => s.refresh)
-  useEffect(() => { refresh() }, [refresh])
+  const { user, loading } = useAuth()
+
+  useEffect(() => { if (user) refresh() }, [refresh, user])
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--bg-primary)' }}>
+        <div className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />
+      </div>
+    )
+  }
+
+  if (!user) return <AuthPage />
 
   return (
     <Layout>
