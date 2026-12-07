@@ -43,7 +43,7 @@ export default function Transactions() {
       return sortDir === 'desc' ? -cmp : cmp
     })
     return list
-  }, [transactions, filter, catFilter, search, sortBy, sortDir])
+  }, [transactions, filter, catFilter, accFilter, search, sortBy, sortDir])
 
   const monthTxs = filtered.filter(t => t.date >= mStart && t.date <= mEnd)
   const monthIncome = monthTxs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0)
