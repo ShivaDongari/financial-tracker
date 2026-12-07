@@ -96,7 +96,7 @@ export default function Dashboard() {
       {/* Hero balance + 3 stat cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Hero card */}
-        <div className="sm:col-span-2 lg:col-span-1 rounded-2xl p-5 relative overflow-hidden text-white grad-blue">
+        <div className="sm:col-span-2 lg:col-span-1 rounded-2xl p-5 relative overflow-hidden text-white grad-dark">
           <div className="absolute -right-6 -top-6 w-28 h-28 rounded-full opacity-10 bg-white" />
           <div className="absolute -right-2 bottom-2 w-16 h-16 rounded-full opacity-10 bg-white" />
           <p className="text-xs font-medium opacity-75 uppercase tracking-wider">Balance Amount</p>
@@ -113,17 +113,17 @@ export default function Dashboard() {
 
         <StatCard
           label="Total Income" value={dash ? formatCurrency(dash.monthlyIncome, cur) : '—'}
-          icon={<TrendingUp size={16} />} gradient="grad-green"
+          icon={<TrendingUp size={16} />} iconBg="#dcfce7" iconColor="#16a34a" valueColor="#16a34a"
           sub={monthKeyToLabel(selectedMonth)} onClick={() => navigate('/income-history')} />
 
         <StatCard
           label="Total Expense" value={dash ? formatCurrency(dash.monthlyExpenses, cur) : '—'}
-          icon={<TrendingDown size={16} />} gradient="grad-red"
+          icon={<TrendingDown size={16} />} iconBg="#fef0f0" iconColor="#e53935" valueColor="#e53935"
           sub={`Daily avg: ${formatCurrency(dailyAvg, cur)}`} />
 
         <StatCard
           label="Total Assets" value={dash ? formatCurrency(dash.totalAssets, cur) : '—'}
-          icon={<Landmark size={16} />} gradient="grad-purple"
+          icon={<Landmark size={16} />} iconBg="#dcfce7" iconColor="#15803d" valueColor="#15803d"
           sub={`Debt: ${dash ? formatCurrency(dash.totalDebt, cur) : '—'}`} onClick={() => navigate('/assets')} />
       </div>
 
@@ -147,8 +147,8 @@ export default function Dashboard() {
               <XAxis dataKey="month" fontSize={11} stroke="var(--text-muted)" axisLine={false} tickLine={false} />
               <YAxis fontSize={10} stroke="var(--text-muted)" axisLine={false} tickLine={false} tickFormatter={v => `$${v >= 1000 ? (v/1000).toFixed(0)+'k' : v}`} />
               <Tooltip formatter={(v) => formatCurrency(Number(v), cur)} contentStyle={{ borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: 12 }} />
-              <Bar dataKey="income" fill="#10b981" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="expense" fill="#ef4444" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="income" fill="#16a34a" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="expense" fill="#e53935" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -309,18 +309,20 @@ export default function Dashboard() {
   )
 }
 
-function StatCard({ label, value, icon, gradient, sub, onClick }: { label: string; value: string; icon: React.ReactNode; gradient: string; sub?: string; onClick?: () => void }) {
+function StatCard({ label, value, icon, iconBg, iconColor, valueColor, sub, onClick }: {
+  label: string; value: string; icon: React.ReactNode
+  iconBg?: string; iconColor?: string; valueColor?: string; sub?: string; onClick?: () => void
+}) {
   return (
-    <button onClick={onClick} className={`card text-left w-full transition-all ${onClick ? 'hover:shadow-lg cursor-pointer' : ''}`}
-      style={onClick ? { transform: 'translateY(0)' } : undefined}>
+    <button onClick={onClick} className={`card text-left w-full transition-all ${onClick ? 'hover:shadow-lg cursor-pointer' : ''}`}>
       <div className="flex items-start justify-between mb-3">
-        <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${gradient}`}>
-          <span className="text-white">{icon}</span>
+        <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: iconBg || 'var(--accent-light)' }}>
+          <span style={{ color: iconColor || 'var(--accent)' }}>{icon}</span>
         </div>
-        {onClick && <ArrowUpRight size={14} className="t-muted" />}
+        {onClick && <ArrowUpRight size={13} className="t-muted" />}
       </div>
-      <p className="text-[11px] font-medium t-muted uppercase tracking-wider">{label}</p>
-      <p className="text-lg font-bold t-primary mt-0.5 truncate">{value}</p>
+      <p className="text-[11px] font-medium t-muted uppercase tracking-wider mb-1">{label}</p>
+      <p className="text-xl font-bold truncate" style={{ color: valueColor || 'var(--text-primary)' }}>{value}</p>
       {sub && <p className="text-[10px] t-muted mt-0.5 truncate">{sub}</p>}
     </button>
   )
