@@ -1,6 +1,7 @@
 import { db } from '../db'
 import { Account, Transaction, TransactionLineItem, Bill, Subscription, Budget, Reconciliation, SavingsGoal, DashboardData } from '../types'
 import { generateId, daysUntil, getMonthStartEnd, todayISO, currentMonthKey, getNextOccurrence } from './helpers'
+import { syncDoc, deleteDoc_ } from './firestore'
 
 type NewTransaction = Omit<Transaction, 'id' | 'createdAt' | 'lineItems'> & { lineItems?: TransactionLineItem[] }
 
@@ -28,14 +29,21 @@ export const api = {
   async getAccounts(): Promise<Account[]> { return db.accounts.orderBy('createdAt').reverse().toArray() },
   async createAccount(input: Partial<Account>): Promise<Account> {
     const account = { ...input, id: generateId(), createdAt: new Date().toISOString() } as Account
-    await db.accounts.add(account); return account
+    await db.accounts.add(account)
+    syncDoc('accounts', account)
+    return account
   },
-  async updateAccount(id: string, updates: Partial<Account>): Promise<void> { await db.accounts.update(id, updates) },
+  async updateAccount(id: string, updates: Partial<Account>): Promise<void> {
+    await db.accounts.update(id, updates)
+    const updated = await db.accounts.get(id)
+    if (updated) syncDoc('accounts', updated)
+  },
   async deleteAccount(id: string): Promise<void> {
     await db.transaction('rw', db.accounts, db.transactions, async () => {
       await db.accounts.delete(id)
       await db.transactions.where('accountId').equals(id).delete()
     })
+    deleteDoc_('accounts', id)
   },
 
   // ── Transactions ──
@@ -58,15 +66,21 @@ export const api = {
         }
       }
     })
+    syncDoc('transactions', tx)
     return tx
   },
 
   async updateTransaction(id: string, updates: Partial<Transaction>): Promise<void> {
     if (updates.lineItems) updates.lineItems = updates.lineItems.map(li => ({ ...li, id: li.id || generateId() }))
     await db.transactions.update(id, updates)
+    const updated = await db.transactions.get(id)
+    if (updated) syncDoc('transactions', updated)
   },
 
-  async deleteTransaction(id: string): Promise<void> { await db.transactions.delete(id) },
+  async deleteTransaction(id: string): Promise<void> {
+    await db.transactions.delete(id)
+    deleteDoc_('transactions', id)
+  },
 
   // ── Refunds ──
   async refundTransaction(originalTxId: string, amount?: number, date?: string): Promise<Transaction> {
@@ -104,8 +118,8 @@ export const api = {
   async createBill(input: Partial<Bill> & { isRecurringPayment?: boolean }): Promise<Bill> {
     const bill: Bill = { ...input, id: generateId(), createdAt: new Date().toISOString() } as Bill
     await db.bills.add(bill)
+    syncDoc('bills', bill)
 
-    // If marked as recurring payment, auto-create linked subscription
     if (input.isRecurringPayment && input.frequency && input.frequency !== 'once') {
       const subId = generateId()
       const sub: Subscription = {
@@ -117,16 +131,22 @@ export const api = {
       }
       await db.subscriptions.add(sub)
       await db.bills.update(bill.id, { subscriptionId: subId })
+      syncDoc('subscriptions', sub)
     }
     return bill
   },
 
-  async updateBill(id: string, updates: Partial<Bill>): Promise<void> { await db.bills.update(id, updates) },
+  async updateBill(id: string, updates: Partial<Bill>): Promise<void> {
+    await db.bills.update(id, updates)
+    const updated = await db.bills.get(id)
+    if (updated) syncDoc('bills', updated)
+  },
 
   async deleteBill(id: string): Promise<void> {
     const bill = await db.bills.get(id)
     if (bill?.subscriptionId) await db.subscriptions.update(bill.subscriptionId, { linkedBillId: undefined })
     await db.bills.delete(id)
+    deleteDoc_('bills', id)
   },
 
   async payBill(billId: string, accountId: string, paymentDate?: string): Promise<void> {
@@ -234,6 +254,8 @@ export const api = {
           })
         }
       }
+      const updated = await db.subscriptions.get(id)
+      if (updated) syncDoc('subscriptions', updated)
     })
   },
 
@@ -243,17 +265,27 @@ export const api = {
       if (sub?.linkedBillId) await db.bills.delete(sub.linkedBillId)
       await db.subscriptions.delete(id)
     })
+    deleteDoc_('subscriptions', id)
   },
 
   // ── Budgets ──
   async getBudgets(): Promise<Budget[]> { return db.budgets.toArray() },
   async setBudget(category: string, monthlyLimit: number): Promise<Budget> {
     const existing = await db.budgets.where('category').equals(category).first()
-    if (existing) { await db.budgets.update(existing.id, { monthlyLimit }); return { ...existing, monthlyLimit } }
+    if (existing) {
+      await db.budgets.update(existing.id, { monthlyLimit })
+      syncDoc('budgets', { ...existing, monthlyLimit })
+      return { ...existing, monthlyLimit }
+    }
     const budget: Budget = { id: generateId(), category, monthlyLimit, createdAt: new Date().toISOString() }
-    await db.budgets.add(budget); return budget
+    await db.budgets.add(budget)
+    syncDoc('budgets', budget)
+    return budget
   },
-  async deleteBudget(id: string): Promise<void> { await db.budgets.delete(id) },
+  async deleteBudget(id: string): Promise<void> {
+    await db.budgets.delete(id)
+    deleteDoc_('budgets', id)
+  },
   async getBudgetStatus(monthKey?: string) {
     const budgets = await db.budgets.toArray()
     if (!budgets.length) return []
@@ -357,16 +389,26 @@ export const api = {
   async getGoals(): Promise<SavingsGoal[]> { return db.goals.orderBy('createdAt').reverse().toArray() },
   async createGoal(input: Omit<SavingsGoal, 'id' | 'createdAt'>): Promise<SavingsGoal> {
     const goal: SavingsGoal = { ...input, id: generateId(), createdAt: new Date().toISOString() }
-    await db.goals.add(goal); return goal
+    await db.goals.add(goal)
+    syncDoc('goals', goal)
+    return goal
   },
-  async updateGoal(id: string, updates: Partial<SavingsGoal>): Promise<void> { await db.goals.update(id, updates) },
+  async updateGoal(id: string, updates: Partial<SavingsGoal>): Promise<void> {
+    await db.goals.update(id, updates)
+    const updated = await db.goals.get(id)
+    if (updated) syncDoc('goals', updated)
+  },
   async addToGoal(id: string, amount: number): Promise<void> {
     const goal = await db.goals.get(id)
     if (!goal) return
     const newAmount = goal.currentAmount + amount
     await db.goals.update(id, { currentAmount: newAmount, completed: newAmount >= goal.targetAmount })
+    syncDoc('goals', { ...goal, currentAmount: newAmount, completed: newAmount >= goal.targetAmount })
   },
-  async deleteGoal(id: string): Promise<void> { await db.goals.delete(id) },
+  async deleteGoal(id: string): Promise<void> {
+    await db.goals.delete(id)
+    deleteDoc_('goals', id)
+  },
 
   // ── Dashboard ──
   async getDashboard(monthKey?: string): Promise<DashboardData> {
