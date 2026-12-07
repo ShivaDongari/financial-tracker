@@ -22,6 +22,7 @@ export default function Transactions() {
   const [editing, setEditing] = useState<Transaction | null>(null)
   const [form, setForm] = useState(emptyForm)
   const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [selectedTxIds, setSelectedTxIds] = useState<Set<string>>(new Set())
   const [filter, setFilter] = useState<TransactionType | 'all'>('all')
   const [catFilter, setCatFilter] = useState<string>('all')
   const [accFilter, setAccFilter] = useState<string>('all')
@@ -71,6 +72,24 @@ export default function Transactions() {
     await api.deleteTransaction(deleteId); await refreshTransactions(); setDeleteId(null)
   }
 
+  async function handleDeleteSelected() {
+    for (const id of selectedTxIds) await api.deleteTransaction(id)
+    setSelectedTxIds(new Set())
+    await refreshTransactions()
+  }
+
+  function toggleSelectTx(id: string) {
+    setSelectedTxIds(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s })
+  }
+
+  function selectAllTxs() {
+    setSelectedTxIds(new Set(filtered.map(t => t.id)))
+  }
+
+  function clearSelection() {
+    setSelectedTxIds(new Set())
+  }
+
   const refreshAccounts = useStore(s => s.refreshAccounts)
   const [refundTxId, setRefundTxId] = useState<string | null>(null)
   const [refundAmount, setRefundAmount] = useState('')
@@ -97,7 +116,17 @@ export default function Transactions() {
           <h1 className="text-xl font-bold t-primary">Transactions</h1>
           <p className="text-xs t-muted">{filtered.length} records · Income: <span className="text-[var(--success)]">{formatCurrency(monthIncome, cur)}</span> · Expenses: <span className="text-[var(--danger)]">{formatCurrency(monthExpense, cur)}</span></p>
         </div>
-        <button onClick={openAdd} className="btn-primary self-start"><Plus size={14} className="inline mr-1" />Add</button>
+        <div className="flex gap-2 self-start">
+          {selectedTxIds.size > 0 ? (
+            <>
+              <button onClick={clearSelection} className="btn-secondary text-xs">{selectedTxIds.size} selected · Clear</button>
+              <button onClick={handleDeleteSelected} className="text-xs text-white rounded-lg px-3 py-1.5 font-medium" style={{ background: 'var(--danger)' }}>Delete Selected</button>
+            </>
+          ) : (
+            <button onClick={selectAllTxs} className="btn-secondary text-xs">Select All</button>
+          )}
+          <button onClick={openAdd} className="btn-primary"><Plus size={14} className="inline mr-1" />Add</button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -128,6 +157,7 @@ export default function Transactions() {
           <table className="w-full">
             <thead>
               <tr>
+                <th className="table-header w-8"></th>
                 <th className="table-header cursor-pointer select-none" onClick={() => toggleSort('date')}>
                   Date <SortIcon col="date" />
                 </th>
@@ -143,7 +173,7 @@ export default function Transactions() {
             </thead>
             <tbody>
               {filtered.length === 0 && (
-                <tr><td colSpan={7} className="table-cell text-center t-muted py-8">No transactions found.</td></tr>
+                <tr><td colSpan={8} className="table-cell text-center t-muted py-8">No transactions found.</td></tr>
               )}
               {filtered.map(tx => {
                 const account = accounts.find(a => a.id === tx.accountId)
@@ -151,7 +181,10 @@ export default function Transactions() {
                 const expanded = expandedTx === tx.id
                 return (
                   <>
-                    <tr key={tx.id} className="hover:bg-[var(--bg-hover)] transition-colors">
+                    <tr key={tx.id} className={`hover:bg-[var(--bg-hover)] transition-colors ${selectedTxIds.has(tx.id) ? 'bg-[var(--success-light)]' : ''}`}>
+                      <td className="table-cell">
+                        <input type="checkbox" checked={selectedTxIds.has(tx.id)} onChange={() => toggleSelectTx(tx.id)} className="w-3.5 h-3.5 accent-[var(--accent)] cursor-pointer" />
+                      </td>
                       <td className="table-cell whitespace-nowrap text-xs t-muted">{formatDate(tx.date)}</td>
                       <td className="table-cell">
                         <span className={`badge ${tx.type === 'income' ? 'badge-success' : tx.type === 'expense' ? 'badge-danger' : tx.type === 'refund' ? 'badge-warning' : 'badge-accent'}`}>{tx.type}</span>
@@ -183,7 +216,7 @@ export default function Transactions() {
                     </tr>
                     {expanded && hasItems && (
                       <tr key={tx.id + '-items'}>
-                        <td colSpan={7} className="px-3 py-2" style={{ background: 'var(--bg-hover)' }}>
+                        <td colSpan={8} className="px-3 py-2" style={{ background: 'var(--bg-hover)' }}>
                           <div className="flex flex-wrap gap-3">
                             {tx.lineItems.map((li, i) => (
                               <div key={li.id || i} className="text-xs flex items-center gap-2">
