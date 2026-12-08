@@ -1,5 +1,6 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth, GoogleAuthProvider } from 'firebase/auth'
+import { initializeFirestore } from 'firebase/firestore'
 
 // Replace with your Firebase project config from console.firebase.google.com
 const firebaseConfig = {
@@ -14,3 +15,8 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig)
 export const auth = getAuth(app)
 export const googleProvider = new GoogleAuthProvider()
+
+// ignoreUndefinedProperties: records from IndexedDB often carry optional fields
+// set to `undefined` (e.g. a reconciliation with no notes). Without this,
+// Firestore rejects the whole write — silently in syncDoc, fatally in a batch.
+export const firestore = initializeFirestore(app, { ignoreUndefinedProperties: true })

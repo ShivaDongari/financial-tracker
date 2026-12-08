@@ -1,11 +1,9 @@
 import {
-  getFirestore, collection, doc, setDoc, deleteDoc,
+  collection, doc, setDoc, deleteDoc,
   getDocs, writeBatch, serverTimestamp,
 } from 'firebase/firestore'
-import { auth } from '../firebase'
+import { auth, firestore } from '../firebase'
 import { db as idb } from '../db'
-
-const firestore = getFirestore()
 
 function userCol(col: string) {
   const uid = auth.currentUser?.uid
