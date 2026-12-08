@@ -33,7 +33,11 @@ export default function Dashboard() {
     transactions.filter(t => t.type === 'expense' && t.date >= weekRange.start && t.date <= weekRange.end).reduce((s, t) => s + t.amount, 0),
     [transactions, weekRange.start, weekRange.end])
 
-  const monthDays = new Date().getDate()
+  // For current month use today's date, for past months use total days in that month
+  const now = new Date()
+  const [selYear, selMonth] = selectedMonth.split('-').map(Number)
+  const isCurrentMonth = selYear === now.getFullYear() && selMonth === now.getMonth() + 1
+  const monthDays = isCurrentMonth ? now.getDate() : new Date(selYear, selMonth, 0).getDate()
   const dailyAvg = dash ? (dash.monthlyExpenses / Math.max(monthDays, 1)) : 0
 
   const upcomingBills = bills.filter(b => !b.paid && !b.noDueDate && daysUntil(b.dueDate) >= 0 && daysUntil(b.dueDate) <= 30)
@@ -55,8 +59,7 @@ export default function Dashboard() {
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-      const start = `${key}-01`
-      const end = `${key}-31`
+      const { start, end } = getMonthStartEnd(key)
       const inc = transactions.filter(t => t.type === 'income' && t.date >= start && t.date <= end).reduce((s, t) => s + t.amount, 0)
       const exp = transactions.filter(t => t.type === 'expense' && t.date >= start && t.date <= end).reduce((s, t) => s + t.amount, 0)
       months.push({ month: d.toLocaleString('default', { month: 'short' }), income: inc, expense: exp })
@@ -156,7 +159,7 @@ export default function Dashboard() {
         {/* Quick stats — 1 col */}
         <div className="space-y-3">
           <QuickStat label="Weekly Spending" value={formatCurrency(weeklyExpenses, cur)} icon={<Wallet size={15} />} color="var(--accent)" bg="var(--accent-light)" />
-          <QuickStat label="Budget Remaining" value={dash ? formatCurrency(dash.remainingBudget, cur) : '—'} icon={<PiggyBank size={15} />} color="var(--success)" bg="var(--success-light)" />
+          <QuickStat label="Net Cash Flow" value={dash ? formatCurrency(dash.remainingBudget, cur) : '—'} icon={<PiggyBank size={15} />} color="var(--success)" bg="var(--success-light)" />
           <QuickStat label="Due This Month" value={dash ? formatCurrency(dash.debtSummary.dueThisMonth, cur) : '—'} icon={<CalendarClock size={15} />} color="var(--warning)" bg="var(--warning-light)" />
           <QuickStat label="Total Debt" value={dash ? formatCurrency(dash.debtSummary.totalOutstanding, cur) : '—'} icon={<CreditCard size={15} />} color="var(--danger)" bg="var(--danger-light)" onClick={() => navigate('/loans')} />
         </div>
@@ -185,8 +188,8 @@ export default function Dashboard() {
                 return (
                   <div key={tx.id} className="flex items-center gap-3 px-5 py-3 hover:bg-[var(--bg-hover)] transition-colors"
                     style={{ borderBottom: i < recentTx.length - 1 ? '1px solid var(--border-card)' : 'none' }}>
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${tx.type === 'income' ? 'grad-green' : tx.type === 'refund' ? 'grad-amber' : 'grad-red'}`}>
-                      {tx.type === 'income' ? <TrendingUp size={15} className="text-white" /> : <TrendingDown size={15} className="text-white" />}
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${tx.type === 'income' ? 'grad-green' : tx.type === 'refund' ? 'grad-amber' : tx.type === 'transfer' ? 'grad-blue' : 'grad-red'}`}>
+                      {tx.type === 'income' ? <TrendingUp size={15} className="text-white" /> : tx.type === 'transfer' ? <ArrowRight size={15} className="text-white" /> : <TrendingDown size={15} className="text-white" />}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium t-primary truncate">{tx.description || tx.merchant || tx.category}</p>
