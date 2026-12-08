@@ -5,6 +5,7 @@ import { useStore } from '../store'
 import { parseCsv, detectColumns, mapRows, parseOfx, CsvRow, CsvMapping } from '../utils/csvImport'
 import { formatCurrency } from '../utils/helpers'
 import { api } from '../utils/api'
+import { db } from '../db'
 import { FormField } from './Accounts'
 
 type Step = 'upload' | 'map' | 'review' | 'done' | 'bank_sync'
@@ -20,6 +21,7 @@ export default function Import() {
   const [bankSyncAccountId, setBankSyncAccountId] = useState('')
   const [bankSyncSelected, setBankSyncSelected] = useState<Set<number>>(new Set())
   const [bankSyncDone, setBankSyncDone] = useState(0)
+  const [bankSyncSkipped, setBankSyncSkipped] = useState(0)
 
   // Handle bank_sync param from extension
   useEffect(() => {
@@ -108,7 +110,10 @@ export default function Import() {
       <div className="p-4 lg:p-6 flex flex-col items-center justify-center min-h-[60vh] text-center">
         <Check size={48} className="text-[var(--success)] mb-4" />
         <h2 className="text-xl font-bold t-primary mb-2">Import Complete</h2>
-        <p className="text-sm t-secondary mb-6">{imported} transactions imported successfully.</p>
+        <p className="text-sm t-secondary mb-6">
+          {imported} transaction{imported === 1 ? '' : 's'} imported successfully.
+          {bankSyncSkipped > 0 && <><br /><span className="t-muted">{bankSyncSkipped} duplicate{bankSyncSkipped === 1 ? '' : 's'} skipped.</span></>}
+        </p>
         <div className="flex gap-3">
           <button onClick={() => { setStep('upload'); setRows([]) }} className="btn-secondary px-6">Import More</button>
           <button onClick={() => navigate('/transactions')} className="btn-primary px-6">View Transactions</button>
@@ -121,18 +126,25 @@ export default function Import() {
   if (step === 'bank_sync') {
     async function importBankSync() {
       if (!bankSyncAccountId) return
-      let count = 0
+      // Dedupe: skip transactions that already exist in this account (same date+description+amount)
+      const existing = await db.transactions.where('accountId').equals(bankSyncAccountId).toArray()
+      const seen = new Set(existing.map(t => `${t.date}|${t.description}|${t.amount}`))
+      let count = 0, skipped = 0
       for (const i of bankSyncSelected) {
         const tx = bankSyncTxs[i]
+        const key = `${tx.date}|${tx.description}|${tx.amount}`
+        if (seen.has(key)) { skipped++; continue }
         await api.createTransaction({
           type: tx.type, amount: tx.amount, category: tx.category,
           description: tx.description, accountId: bankSyncAccountId,
           date: tx.date, merchant: tx.description,
         })
+        seen.add(key)
         count++
       }
       await refreshTransactions()
       setBankSyncDone(count)
+      setBankSyncSkipped(skipped)
       setStep('done')
       setImported(count)
     }
