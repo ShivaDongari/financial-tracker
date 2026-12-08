@@ -33,6 +33,7 @@ function PageLoader() {
 
 export default function App() {
   const refresh = useStore(s => s.refresh)
+  const transactions = useStore(s => s.transactions)
   const { user, loading } = useAuth()
 
   useEffect(() => {
@@ -40,6 +41,25 @@ export default function App() {
       pullFromFirestore().then(() => refresh()).catch(() => refresh())
     }
   }, [refresh, user])
+
+  // Broadcast existing transaction keys so the browser extension knows which
+  // bank transactions are already imported. The app is the source of truth.
+  // Only broadcast once logged in and data has loaded, so we never wipe the
+  // extension's memory with a transient empty set during startup.
+  useEffect(() => {
+    if (!user || loading || transactions.length === 0) return
+    const broadcast = () => {
+      const keys = transactions.map(t => `${t.date}|${t.description}|${t.amount}`)
+      window.postMessage({ source: 'fintracker-app', type: 'SYNC_KEYS', keys }, '*')
+    }
+    broadcast()
+    // Re-broadcast when the extension bridge signals it's ready
+    const onMsg = (e: MessageEvent) => {
+      if (e.source === window && e.data?.source === 'fintracker-extension' && e.data?.type === 'BRIDGE_READY') broadcast()
+    }
+    window.addEventListener('message', onMsg)
+    return () => window.removeEventListener('message', onMsg)
+  }, [transactions, user, loading])
 
   if (loading) {
     return (
