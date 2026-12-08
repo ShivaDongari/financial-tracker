@@ -316,24 +316,37 @@ export const api = {
       id: generateId(), accountId, date: todayISO(), actualBalance, trackedBalance: account.balance,
       difference: actualBalance - account.balance, resolved: false, notes, createdAt: new Date().toISOString(),
     }
-    await db.reconciliations.add(recon); return recon
+    await db.reconciliations.add(recon)
+    syncDoc('reconciliations', recon)
+    return recon
   },
   async resolveReconciliation(id: string, adjustBalance: boolean): Promise<void> {
     const recon = await db.reconciliations.get(id)
     if (!recon) return
+    let adjustmentTx: Transaction | null = null
     await db.transaction('rw', db.reconciliations, db.accounts, db.transactions, async () => {
       await db.reconciliations.update(id, { resolved: true })
       if (adjustBalance && recon.difference !== 0) {
         await db.accounts.update(recon.accountId, { balance: recon.actualBalance })
-        await db.transactions.add({
+        adjustmentTx = {
           id: generateId(), type: recon.difference > 0 ? 'income' : 'expense',
           amount: Math.abs(recon.difference), category: 'Other',
           description: 'Reconciliation adjustment', accountId: recon.accountId,
           date: todayISO(), notes: recon.notes || 'Balance adjusted to match actual',
           lineItems: [], createdAt: new Date().toISOString(),
-        })
+        }
+        await db.transactions.add(adjustmentTx)
       }
     })
+    // Sync everything that changed to Firestore (match the per-mutation sync
+    // pattern used everywhere else in this file).
+    const updated = await db.reconciliations.get(id)
+    if (updated) syncDoc('reconciliations', updated)
+    if (adjustBalance && recon.difference !== 0) {
+      const acc = await db.accounts.get(recon.accountId)
+      if (acc) syncDoc('accounts', acc)
+      if (adjustmentTx) syncDoc('transactions', adjustmentTx)
+    }
   },
 
   // ── Recurring Automation ──
