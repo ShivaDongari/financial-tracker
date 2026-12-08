@@ -1,13 +1,8 @@
 import Dexie, { type EntityTable } from 'dexie'
-import { Account, Transaction, Bill, Subscription, Budget, Reconciliation, SavingsGoal } from './types'
+import { Account, Transaction, Bill, Subscription, Budget, Reconciliation, SavingsGoal, AppSettings } from './types'
 
-interface Settings {
-  id: string
-  currency: string
-  name: string
-  darkMode: boolean
-  selectedMonth: string
-}
+// Persisted settings = the canonical AppSettings plus the Dexie primary key.
+type Settings = AppSettings & { id: string }
 
 const db = new Dexie('FinTracker') as Dexie & {
   accounts: EntityTable<Account, 'id'>

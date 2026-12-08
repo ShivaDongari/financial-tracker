@@ -1,14 +1,7 @@
 import { create } from 'zustand'
-import { Account, Transaction, Bill, Subscription, Budget, Reconciliation, SavingsGoal } from './types'
+import { Account, Transaction, Bill, Subscription, Budget, Reconciliation, SavingsGoal, AppSettings } from './types'
 import { api } from './utils/api'
 import { currentMonthKey } from './utils/helpers'
-
-interface AppSettings {
-  currency: string
-  name: string
-  darkMode: boolean
-  selectedMonth: string
-}
 
 interface Store {
   accounts: Account[]
