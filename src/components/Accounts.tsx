@@ -46,14 +46,19 @@ export default function Accounts() {
   async function handleDelete() { if (!deleteId) return; await api.deleteAccount(deleteId); await refreshAccounts(); setDeleteId(null) }
 
   const totalAssets = accounts.filter(a => ['bank', 'cash', 'income'].includes(a.type)).reduce((s, a) => s + a.balance, 0)
-  const totalDebt = accounts.filter(a => ['credit_card', 'loan'].includes(a.type)).reduce((s, a) => s + a.balance, 0)
+  const totalDebt = accounts.filter(a => ['credit_card', 'loan'].includes(a.type)).reduce((s, a) => s + Math.abs(a.balance), 0)
+  const netWorth = totalAssets - totalDebt
 
   return (
     <div className="p-4 lg:p-6 space-y-4 pb-24 lg:pb-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold t-primary">Accounts</h1>
-          <p className="text-xs t-muted">Assets: <span className="text-[var(--success)]">{formatCurrency(totalAssets, cur)}</span> · Debt: <span className="text-[var(--danger)]">{formatCurrency(totalDebt, cur)}</span></p>
+          <p className="text-xs t-muted">
+            Assets: <span className={totalAssets >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'}>{formatCurrency(totalAssets, cur)}</span>
+            {' · '}Debt: <span className="text-[var(--danger)]">{formatCurrency(totalDebt, cur)}</span>
+            {' · '}Net: <span className={netWorth >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'}>{formatCurrency(netWorth, cur)}</span>
+          </p>
         </div>
         <button onClick={openAdd} className="btn-primary self-start"><Plus size={14} className="inline mr-1" />Add Account</button>
       </div>
