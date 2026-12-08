@@ -55,10 +55,7 @@ export const api = {
         if (acc) {
           let newBal = acc.balance
           if (tx.type === 'expense') newBal = applyCharge(newBal, acc.type, tx.amount)
-          // NOTE: income always adds here, even on a credit card. On a card an
-          // incoming payment should REDUCE what's owed (applyCredit). Left as-is
-          // to keep this a pure refactor — flagged for a later behavior-fix step.
-          else if (tx.type === 'income') newBal += tx.amount
+          else if (tx.type === 'income') newBal = applyCredit(newBal, acc.type, tx.amount)
           if (newBal !== acc.balance) await db.accounts.update(tx.accountId, { balance: newBal })
         }
       }
