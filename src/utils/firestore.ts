@@ -25,13 +25,14 @@ export async function pushToFirestore() {
   if (!auth.currentUser) return
   const batch = writeBatch(firestore)
 
-  const [accounts, transactions, bills, subscriptions, budgets, goals, settings] = await Promise.all([
+  const [accounts, transactions, bills, subscriptions, budgets, goals, reconciliations, settings] = await Promise.all([
     idb.accounts.toArray(),
     idb.transactions.toArray(),
     idb.bills.toArray(),
     idb.subscriptions.toArray(),
     idb.budgets.toArray(),
     idb.goals.toArray(),
+    idb.reconciliations.toArray(),
     idb.settings.toArray(),
   ])
 
@@ -44,6 +45,7 @@ export async function pushToFirestore() {
   write('subscriptions', subscriptions)
   write('budgets', budgets)
   write('goals', goals)
+  write('reconciliations', reconciliations)
   settings.forEach(s => batch.set(userDoc('settings', s.id ?? 'app'), { ...s, _synced: serverTimestamp() }))
 
   await batch.commit()
@@ -59,14 +61,13 @@ export async function pullFromFirestore() {
     return snap.docs.map(d => { const data = { ...d.data() }; delete data._synced; return data })
   }
 
-  const [accounts, transactions, bills, subscriptions, budgets, goals, settings] = await Promise.all([
+  const [accounts, transactions, bills, subscriptions, budgets, goals, reconciliations, settings] = await Promise.all([
     pull('accounts'), pull('transactions'), pull('bills'),
-    pull('subscriptions'), pull('budgets'), pull('goals'), pull('settings'),
+    pull('subscriptions'), pull('budgets'), pull('goals'), pull('reconciliations'), pull('settings'),
   ])
 
   await idb.transaction('rw',
-    idb.accounts, idb.transactions, idb.bills,
-    idb.subscriptions, idb.budgets, idb.goals, idb.settings,
+    [idb.accounts, idb.transactions, idb.bills, idb.subscriptions, idb.budgets, idb.goals, idb.reconciliations, idb.settings],
     async () => {
       if (accounts.length)      { await idb.accounts.clear();      await idb.accounts.bulkPut(accounts as any) }
       if (transactions.length)  { await idb.transactions.clear();  await idb.transactions.bulkPut(transactions as any) }
@@ -74,6 +75,7 @@ export async function pullFromFirestore() {
       if (subscriptions.length) { await idb.subscriptions.clear(); await idb.subscriptions.bulkPut(subscriptions as any) }
       if (budgets.length)       { await idb.budgets.clear();       await idb.budgets.bulkPut(budgets as any) }
       if (goals.length)         { await idb.goals.clear();         await idb.goals.bulkPut(goals as any) }
+      if (reconciliations.length) { await idb.reconciliations.clear(); await idb.reconciliations.bulkPut(reconciliations as any) }
       if (settings.length)      { await idb.settings.clear();      await idb.settings.bulkPut(settings as any) }
     }
   )
