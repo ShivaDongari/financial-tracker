@@ -1,6 +1,7 @@
 import { db } from '../db'
 import { Account, Transaction, TransactionLineItem, Bill, Subscription, Budget, Reconciliation, SavingsGoal, DashboardData, AppSettings } from '../types'
 import { generateId, daysUntil, getMonthStartEnd, todayISO, currentMonthKey, getNextOccurrence } from './helpers'
+import { applyCharge, applyCredit } from './balances'
 import { syncDoc, deleteDoc_ } from './firestore'
 
 type NewTransaction = Omit<Transaction, 'id' | 'createdAt' | 'lineItems'> & { lineItems?: TransactionLineItem[] }
@@ -53,7 +54,10 @@ export const api = {
         const acc = await db.accounts.get(tx.accountId)
         if (acc) {
           let newBal = acc.balance
-          if (tx.type === 'expense') newBal = acc.type === 'credit_card' ? newBal + tx.amount : newBal - tx.amount
+          if (tx.type === 'expense') newBal = applyCharge(newBal, acc.type, tx.amount)
+          // NOTE: income always adds here, even on a credit card. On a card an
+          // incoming payment should REDUCE what's owed (applyCredit). Left as-is
+          // to keep this a pure refactor — flagged for a later behavior-fix step.
           else if (tx.type === 'income') newBal += tx.amount
           if (newBal !== acc.balance) await db.accounts.update(tx.accountId, { balance: newBal })
         }
@@ -98,7 +102,7 @@ export const api = {
       // Credit back to account
       const acc = await db.accounts.get(original.accountId)
       if (acc) {
-        const newBal = acc.type === 'credit_card' ? acc.balance - refundAmount : acc.balance + refundAmount
+        const newBal = applyCredit(acc.balance, acc.type, refundAmount)
         await db.accounts.update(original.accountId, { balance: newBal })
       }
     })
@@ -158,7 +162,7 @@ export const api = {
       })
       const acc = await db.accounts.get(accountId)
       if (acc) {
-        const newBalance = acc.type === 'credit_card' ? acc.balance + bill.amount : acc.balance - bill.amount
+        const newBalance = applyCharge(acc.balance, acc.type, bill.amount)
         await db.accounts.update(accountId, { balance: newBalance })
       }
     })
@@ -173,7 +177,7 @@ export const api = {
         if (tx) {
           const acc = await db.accounts.get(tx.accountId)
           if (acc) {
-            const newBalance = acc.type === 'credit_card' ? acc.balance - tx.amount : acc.balance + tx.amount
+            const newBalance = applyCredit(acc.balance, acc.type, tx.amount)
             await db.accounts.update(tx.accountId, { balance: newBalance })
           }
           await db.transactions.delete(bill.paidTransactionId)
@@ -360,7 +364,7 @@ export const api = {
           })
           const acc = await db.accounts.get(bill.accountId!)
           if (acc) {
-            const nb = acc.type === 'credit_card' ? acc.balance + bill.amount : acc.balance - bill.amount
+            const nb = applyCharge(acc.balance, acc.type, bill.amount)
             await db.accounts.update(bill.accountId!, { balance: nb })
           }
           const nextDate = getNextOccurrence(bill.dueDate, bill.frequency)
