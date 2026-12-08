@@ -1,9 +1,10 @@
 import { useState, useRef } from 'react'
 import { useStore } from '../store'
-import { Save, User, Download, Upload, CheckCircle, AlertCircle, ScanLine, Moon, Sun, Cloud } from 'lucide-react'
+import { Save, User, Download, Upload, CheckCircle, AlertCircle, ScanLine, Moon, Sun, Cloud, Copy } from 'lucide-react'
 import { api } from '../utils/api'
 import { FormField } from './Accounts'
 import { pushToFirestore } from '../utils/firestore'
+import { db } from '../db'
 
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD', 'JPY', 'SGD', 'AED']
 
@@ -51,6 +52,31 @@ export default function Settings() {
   }
 
   const [syncStatus, setSyncStatus] = useState<'idle' | 'running' | 'done'>('idle')
+  const [dedupeStatus, setDedupeStatus] = useState<'idle' | 'running' | 'done'>('idle')
+  const [dedupeCount, setDedupeCount] = useState(0)
+
+  async function removeDuplicates() {
+    setDedupeStatus('running')
+    try {
+      const all = await db.transactions.toArray()
+      // Keep the earliest-created of each identical group, delete the rest
+      all.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))
+      const seen = new Set<string>()
+      const toDelete: string[] = []
+      for (const t of all) {
+        const key = `${t.accountId}|${t.date}|${t.description}|${t.amount}|${t.type}`
+        if (seen.has(key)) toDelete.push(t.id)
+        else seen.add(key)
+      }
+      for (const id of toDelete) await api.deleteTransaction(id)
+      await refresh()
+      setDedupeCount(toDelete.length)
+      setDedupeStatus('done')
+      setTimeout(() => setDedupeStatus('idle'), 5000)
+    } catch {
+      setDedupeStatus('idle')
+    }
+  }
 
   async function syncToCloud() {
     setSyncStatus('running')
@@ -137,7 +163,12 @@ export default function Settings() {
           <Cloud size={14} className={syncStatus === 'running' ? 'animate-pulse' : ''} />
           {syncStatus === 'done' ? 'Synced!' : syncStatus === 'running' ? 'Syncing...' : 'Force Sync to Cloud'}
         </button>
-        <p className="text-[11px] t-muted">Force Sync pushes all local data to Firestore so it's available on all your devices.</p>
+        <button onClick={removeDuplicates} disabled={dedupeStatus === 'running'}
+          className="btn-secondary w-full flex items-center justify-center gap-1.5 disabled:opacity-50">
+          <Copy size={14} className={dedupeStatus === 'running' ? 'animate-pulse' : ''} />
+          {dedupeStatus === 'done' ? `Removed ${dedupeCount} duplicate${dedupeCount === 1 ? '' : 's'}!` : dedupeStatus === 'running' ? 'Scanning...' : 'Remove Duplicate Transactions'}
+        </button>
+        <p className="text-[11px] t-muted">Force Sync pushes all local data to Firestore. Remove Duplicates deletes repeated transactions (same account, date, description &amp; amount), keeping one of each. After cleaning, Force Sync to save the result.</p>
       </div>
 
       <button onClick={save} className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-colors text-white ${saved ? '' : ''}`}
