@@ -154,12 +154,14 @@ export interface SavingsGoal {
   createdAt: string
 }
 
+// Single source of truth for user settings. The persisted record (db.ts)
+// extends this with an `id`. darkMode and selectedMonth are always set by
+// api.getSettings (with defaults), so they are required here.
 export interface AppSettings {
   currency: string
   name: string
-  darkMode?: boolean
-  selectedMonth?: string
-  customCategories?: CategoryDef[]
+  darkMode: boolean
+  selectedMonth: string
 }
 
 export interface DashboardData {

@@ -1,16 +1,9 @@
 import { db } from '../db'
-import { Account, Transaction, TransactionLineItem, Bill, Subscription, Budget, Reconciliation, SavingsGoal, DashboardData } from '../types'
+import { Account, Transaction, TransactionLineItem, Bill, Subscription, Budget, Reconciliation, SavingsGoal, DashboardData, AppSettings } from '../types'
 import { generateId, daysUntil, getMonthStartEnd, todayISO, currentMonthKey, getNextOccurrence } from './helpers'
 import { syncDoc, deleteDoc_ } from './firestore'
 
 type NewTransaction = Omit<Transaction, 'id' | 'createdAt' | 'lineItems'> & { lineItems?: TransactionLineItem[] }
-
-interface AppSettings {
-  currency: string
-  name: string
-  darkMode: boolean
-  selectedMonth: string
-}
 
 export const api = {
   // ── Settings ──
