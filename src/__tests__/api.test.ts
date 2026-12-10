@@ -58,6 +58,48 @@ describe('Transactions', () => {
   })
 })
 
+describe('Transaction balance symmetry', () => {
+  it('deleting an expense restores the bank balance', async () => {
+    const acc = await api.createAccount({ name: 'Bank', type: 'bank', balance: 1000, currency: 'USD' })
+    const tx = await api.createTransaction({ type: 'expense', amount: 200, category: 'Other', description: 'x', accountId: acc.id, date: todayISO() })
+    expect((await api.getAccounts())[0].balance).toBe(800)
+    await api.deleteTransaction(tx.id)
+    expect((await api.getAccounts())[0].balance).toBe(1000)
+  })
+
+  it('deleting a credit-card expense restores the owed balance', async () => {
+    const card = await api.createAccount({ name: 'Visa', type: 'credit_card', balance: 100, currency: 'USD', creditLimit: 5000 })
+    const tx = await api.createTransaction({ type: 'expense', amount: 50, category: 'Other', description: 'x', accountId: card.id, date: todayISO() })
+    expect((await api.getAccounts())[0].balance).toBe(150) // owed went up
+    await api.deleteTransaction(tx.id)
+    expect((await api.getAccounts())[0].balance).toBe(100)
+  })
+
+  it('updating an expense amount re-diffs the balance', async () => {
+    const acc = await api.createAccount({ name: 'Bank', type: 'bank', balance: 1000, currency: 'USD' })
+    const tx = await api.createTransaction({ type: 'expense', amount: 200, category: 'Other', description: 'x', accountId: acc.id, date: todayISO() })
+    await api.updateTransaction(tx.id, { amount: 300 })
+    expect((await api.getAccounts())[0].balance).toBe(700) // 1000 - 300
+  })
+
+  it('moving a transaction to another account shifts the effect', async () => {
+    const a = await api.createAccount({ name: 'A', type: 'bank', balance: 1000, currency: 'USD' })
+    const b = await api.createAccount({ name: 'B', type: 'bank', balance: 1000, currency: 'USD' })
+    const tx = await api.createTransaction({ type: 'expense', amount: 100, category: 'Other', description: 'x', accountId: a.id, date: todayISO() })
+    await api.updateTransaction(tx.id, { accountId: b.id })
+    const accs = await api.getAccounts()
+    expect(accs.find(x => x.id === a.id)!.balance).toBe(1000) // restored
+    expect(accs.find(x => x.id === b.id)!.balance).toBe(900)  // now bears it
+  })
+
+  it('changing type from expense to income re-diffs correctly', async () => {
+    const acc = await api.createAccount({ name: 'Bank', type: 'bank', balance: 1000, currency: 'USD' })
+    const tx = await api.createTransaction({ type: 'expense', amount: 100, category: 'Other', description: 'x', accountId: acc.id, date: todayISO() })
+    await api.updateTransaction(tx.id, { type: 'income' })
+    expect((await api.getAccounts())[0].balance).toBe(1100) // reverse -100, then income +100
+  })
+})
+
 describe('Bill Pay/Unpay Workflow', () => {
   it('paying a bill creates transaction and adjusts balance', async () => {
     const acc = await api.createAccount({ name: 'Checking', type: 'bank', balance: 1000, currency: 'USD' })

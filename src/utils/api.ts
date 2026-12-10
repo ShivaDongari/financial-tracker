@@ -1,7 +1,7 @@
 import { db } from '../db'
 import { Account, Transaction, TransactionLineItem, Bill, Subscription, Budget, Reconciliation, SavingsGoal, DashboardData, AppSettings } from '../types'
 import { generateId, daysUntil, getMonthStartEnd, todayISO, currentMonthKey, getNextOccurrence } from './helpers'
-import { applyCharge, applyCredit } from './balances'
+import { applyCharge, applyCredit, transactionBalanceDelta } from './balances'
 import { syncDoc, deleteDoc_ } from './firestore'
 
 type NewTransaction = Omit<Transaction, 'id' | 'createdAt' | 'lineItems'> & { lineItems?: TransactionLineItem[] }
@@ -53,10 +53,8 @@ export const api = {
       if (!tx.billId && !tx.refundOfId) {
         const acc = await db.accounts.get(tx.accountId)
         if (acc) {
-          let newBal = acc.balance
-          if (tx.type === 'expense') newBal = applyCharge(newBal, acc.type, tx.amount)
-          else if (tx.type === 'income') newBal = applyCredit(newBal, acc.type, tx.amount)
-          if (newBal !== acc.balance) await db.accounts.update(tx.accountId, { balance: newBal })
+          const delta = transactionBalanceDelta(tx.type, acc.type, tx.amount)
+          if (delta !== 0) await db.accounts.update(tx.accountId, { balance: acc.balance + delta })
         }
       }
     })
@@ -65,15 +63,58 @@ export const api = {
   },
 
   async updateTransaction(id: string, updates: Partial<Transaction>): Promise<void> {
+    const original = await db.transactions.get(id)
     if (updates.lineItems) updates.lineItems = updates.lineItems.map(li => ({ ...li, id: li.id || generateId() }))
     await db.transactions.update(id, updates)
     const updated = await db.transactions.get(id)
     if (updated) syncDoc('transactions', updated)
+
+    // Re-diff account balances if a balance-affecting field changed. Only for
+    // plain (non-bill, non-refund) transactions, matching createTransaction.
+    const plain = (t: Transaction) => !t.billId && !t.refundOfId
+    if (original && updated && plain(original) && plain(updated)) {
+      const changed = original.amount !== updated.amount || original.type !== updated.type || original.accountId !== updated.accountId
+      if (changed) {
+        // Reverse the original effect on the original account...
+        const oldAcc = await db.accounts.get(original.accountId)
+        if (oldAcc) {
+          const oldDelta = transactionBalanceDelta(original.type, oldAcc.type, original.amount)
+          if (oldDelta !== 0) {
+            await db.accounts.update(oldAcc.id, { balance: oldAcc.balance - oldDelta })
+            const a = await db.accounts.get(oldAcc.id); if (a) syncDoc('accounts', a)
+          }
+        }
+        // ...then apply the new effect on the (possibly same) new account.
+        // Re-fetch so a same-account edit reads the already-reversed balance.
+        const newAcc = await db.accounts.get(updated.accountId)
+        if (newAcc) {
+          const newDelta = transactionBalanceDelta(updated.type, newAcc.type, updated.amount)
+          if (newDelta !== 0) {
+            await db.accounts.update(newAcc.id, { balance: newAcc.balance + newDelta })
+            const a = await db.accounts.get(newAcc.id); if (a) syncDoc('accounts', a)
+          }
+        }
+      }
+    }
   },
 
   async deleteTransaction(id: string): Promise<void> {
+    const tx = await db.transactions.get(id)
     await db.transactions.delete(id)
     deleteDoc_('transactions', id)
+    // Reverse the balance effect this transaction applied on create (mirror
+    // createTransaction's guard: only plain, non-bill, non-refund income/expense).
+    if (tx && !tx.billId && !tx.refundOfId) {
+      const acc = await db.accounts.get(tx.accountId)
+      if (acc) {
+        const delta = transactionBalanceDelta(tx.type, acc.type, tx.amount)
+        if (delta !== 0) {
+          await db.accounts.update(tx.accountId, { balance: acc.balance - delta })
+          const updated = await db.accounts.get(tx.accountId)
+          if (updated) syncDoc('accounts', updated)
+        }
+      }
+    }
   },
 
   // ── Refunds ──
